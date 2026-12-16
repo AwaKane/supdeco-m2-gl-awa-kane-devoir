@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supdeco-m2-gl-awa-kane-fastapi
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fastapi
+  template:
+    metadata:
+      labels:
+        app: fastapi
+    spec:
+      containers:
+      - name: fastapi
+        image: us-central1-docker.pkg.dev/supdeco-m2-gl-awa-kane-devoir/supdeco-m2-gl-awa-kane-repo/fastapi:manuel
+        ports:
+        - containerPort: 8000
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8000
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi

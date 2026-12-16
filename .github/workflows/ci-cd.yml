@@ -1,0 +1,61 @@
+name: CI-CD
+on:
+  push:
+    branches: [main]
+
+env:
+  PROJECT_ID: supdeco-m2-gl-awa-kane-devoir
+  REGISTRY_REPO: supdeco-m2-gl-awa-kane-repo
+  CLUSTER: supdeco-m2-gl-awa-kane-cluster
+  ZONE: us-central1-a
+  DEPLOYMENT: supdeco-m2-gl-awa-kane-fastapi
+  SERVICE: supdeco-m2-gl-awa-kane-svc
+
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tests
+        working-directory: app
+        run: |
+          pip install -r requirements.txt
+          python -m pytest -v
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+
+      - name: Build et push de l'image
+        run: |
+          gcloud auth configure-docker us-central1-docker.pkg.dev -q
+          IMG=us-central1-docker.pkg.dev/$PROJECT_ID/$REGISTRY_REPO/fastapi:${GITHUB_SHA}
+          docker build -t $IMG ./app
+          docker push $IMG
+          echo "IMG=$IMG" >> $GITHUB_ENV
+
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ env.CLUSTER }}
+          location: ${{ env.ZONE }}
+
+      - name: Deploiement sur GKE
+        run: |
+          kubectl set image deployment/$DEPLOYMENT fastapi=$IMG
+          kubectl rollout status deployment/$DEPLOYMENT --timeout=180s
+
+      - name: Verification de la version deployee
+        run: |
+          kubectl get deployment $DEPLOYMENT -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+          kubectl port-forward svc/$SERVICE 8080:80 &
+          sleep 5
+          curl -sf http://localhost:8080/
