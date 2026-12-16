@@ -14,6 +14,9 @@ env:
 jobs:
   deliver:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
 
@@ -29,7 +32,8 @@ jobs:
 
       - uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: projects/141452930133/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: supdeco-m2-gl-awa-kane-deploy@supdeco-m2-gl-awa-kane-devoir.iam.gserviceaccount.com
 
       - uses: google-github-actions/setup-gcloud@v2
         with:
